@@ -3,6 +3,7 @@ from ..data.formula import standardize_formula
 from ..data.loader import _to_numpy
 from ..utils.kwargs import _filter_kwargs, DEFAULT_ALLOWED_KWARGS
 from .negbin_irls_funs import initialize_parameters
+from .negbin_quantile import nbinom_ppf
 from scipy.stats import nbinom
 from typing import Union, Dict, Optional, Tuple
 import numpy as np
@@ -93,7 +94,7 @@ class NegBin(Marginal):
         mu = np.clip(mu, mu_min, mu_max)
 
         p = r / (r + mu)
-        y = nbinom(n=r, p=p).ppf(u)
+        y = nbinom_ppf(u, r, p)
         return torch.from_numpy(y).float()
 
     def uniformize(self, y: torch.Tensor, x: Dict[str, torch.Tensor],

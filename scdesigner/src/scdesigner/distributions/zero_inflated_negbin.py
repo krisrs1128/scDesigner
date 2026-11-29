@@ -3,6 +3,7 @@ from ..base.marginal import GLMPredictor, Marginal
 from ..data.loader import _to_numpy
 from ..distributions.negbin_irls_funs import initialize_parameters
 from ..distributions.zero_inflated_negbin_funs import _initialize_zi_intercept_nb, _lam_to_mu
+from .negbin_quantile import nbinom_ppf
 from typing import Union, Dict, Optional, Tuple
 import torch
 import numpy as np
@@ -113,7 +114,7 @@ class ZeroInflatedNegBin(Marginal):
         """Invert pseudoobservations."""
         mu, r, pi, u = self._local_params(x, u)
         conditional_u = np.where(u > pi, (u - pi) / (1 - pi + 1e-10), 0.0)
-        y = nbinom(n=r, p=r / (r + mu)).ppf(conditional_u)
+        y = nbinom_ppf(conditional_u, r, r / (r + mu))
         delta = (u > pi).astype(float)
         return torch.from_numpy(y * delta).float()
 
