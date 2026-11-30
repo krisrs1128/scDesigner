@@ -25,6 +25,9 @@ dependencies = [
     "scikit-learn",
 ]
 
+[project.optional-dependencies]
+multimodal = ["mudata"]
+
 [project.urls]
 Homepage = "https://github.com/krisrs1128/scDesigner/"
 Issues = "https://github.com/krisrs1128/scDesigner/Issues/"
