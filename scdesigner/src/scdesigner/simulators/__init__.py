@@ -13,6 +13,7 @@ from .scd3 import (
     ZeroInflatedPoissonCopula
 )
 from .composite import CompositeCopula
+from .shared_latent import SharedLatentSimulator, shared_latent
 from .positive_nonnegative_matrix_factorization import PositiveNMF
 from .recipes import (
     PenalizedBernoulliCopula,
@@ -37,6 +38,8 @@ __all__ = [
     "PoissonCopula",
     "PositiveNMF",
     "SCD3Simulator",
+    "SharedLatentSimulator",
+    "shared_latent",
     "SpatialBernoulliCopula",
     "SpatialNegBinCopula",
     "SpatialZeroInflatedTruncatedGaussianCopula",
