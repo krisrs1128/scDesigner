@@ -40,7 +40,6 @@ def rename_coordinates(coordinates, coordinate_names=None):
     source_names = list(next(iter(coordinates.values())).columns)
     if coordinate_names is None:
         public_names = [f"latent_{i}" for i in range(1, len(source_names) + 1)]
-
     else:
         public_names = list(coordinate_names)
 
@@ -65,7 +64,6 @@ def validate_coordinate_columns(adata, coordinates, modality_name):
 
 def join_coordinates(adata, coordinates, modality_name):
     """Join coordinates to observations, rejecting duplicate column names."""
-
     validate_coordinate_columns(adata, coordinates, modality_name)
     training = copy.copy(adata)
     training.obs = training.obs.join(coordinates)
