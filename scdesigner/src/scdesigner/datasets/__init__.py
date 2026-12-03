@@ -40,6 +40,7 @@ def _make_loader(name: str):
 acinar = _make_loader("acinar")
 batch = _make_loader("batch")
 cite = _make_loader("cite")
+dlpfc_twodomain = _make_loader("dlpfc_twodomain")
 dong_eqtl = _make_loader("dong_eqtl")
 embryo = _make_loader("embryo")
 granja_atac = _make_loader("granja_atac")
@@ -73,6 +74,7 @@ __all__ = [
     "acinar",
     "batch",
     "cite",
+    "dlpfc_twodomain",
     "dong_eqtl",
     "embryo",
     "granja_atac",
