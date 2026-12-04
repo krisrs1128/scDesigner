@@ -44,6 +44,7 @@ DATASETS: dict[str, FigshareData] = {
     "sciatac_fore": FigshareData(name="sciatac_fore", file_id=66126287),
     "seqfish": FigshareData(name="seqfish", file_id=66126272),
     "slide": FigshareData(name="slide", file_id=66126299),
+    "tabula_muris_cusanovich": FigshareData(name="tabula_muris_cusanovich", file_id=72201514),
     "visium": FigshareData(name="visium", file_id=65594991),
     "zhengmix4": FigshareData(name="zhengmix4", file_id=69207655)
 }

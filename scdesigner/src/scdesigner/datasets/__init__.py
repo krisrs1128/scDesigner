@@ -65,6 +65,7 @@ sciatac_back = _make_loader("sciatac_back")
 sciatac_fore = _make_loader("sciatac_fore")
 seqfish = _make_loader("seqfish")
 slide = _make_loader("slide")
+tabula_muris_cusanovich = _make_loader("tabula_muris_cusanovich")
 visium = _make_loader("visium")
 zhengmix4 = _make_loader("zhengmix4")
 
@@ -99,6 +100,7 @@ __all__ = [
     "sciatac_fore",
     "seqfish",
     "slide",
+    "tabula_muris_cusanovich",
     "visium",
     "zhengmix4",
 ]
