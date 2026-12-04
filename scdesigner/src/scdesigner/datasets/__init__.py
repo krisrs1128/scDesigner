@@ -8,12 +8,14 @@ Fetched on demand from Figshare and cached under ``$SCDESIGNER_DATA``
 
 See :data:`DATASETS` for the full list.
 """
-
+from __future__ import annotations
 import os
 import anndata
-
-from ._figshare import fetch_figshare_h5ad
+from ._figshare import fetch_figshare_h5ad, fetch_figshare_h5mu
 from ._registry import DATASETS, FigshareData
+
+# Datasets stored in``.h5mu`` (MuData) format
+MULTIMODAL_DATASETS = frozenset({"tabula_muris_cusanovich"})
 
 
 def _make_loader(name: str):
@@ -23,12 +25,17 @@ def _make_loader(name: str):
         *,
         data_home: str | os.PathLike | None = None,
         download_if_missing: bool = True,
-    ) -> anndata.AnnData | None:
-        return fetch_figshare_h5ad(
+        **kwargs
+    ) -> anndata.AnnData | mudata.MuData | None:
+        is_multimodal = name in MULTIMODAL_DATASETS
+        fetch = fetch_figshare_h5mu if is_multimodal else fetch_figshare_h5ad
+        extension = "h5mu" if is_multimodal else "h5ad"
+        return fetch(
             figshare_file_id=spec.file_id,
-            cache_name=f"{spec.name}.h5ad",
+            cache_name=f"{spec.name}.{extension}",
             data_home=data_home,
             download_if_missing=download_if_missing,
+            **kwargs
         )
 
     loader.__name__ = name
