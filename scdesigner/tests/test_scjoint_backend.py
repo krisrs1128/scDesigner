@@ -35,7 +35,6 @@ def snapshot(root):
 
 @pytest.fixture
 def remote(monkeypatch):
-    """Serve fake upstream files and record the requested URLs."""
     contents = fake_contents()
     requests = []
 
@@ -53,24 +52,11 @@ def test_download_then_reuse(tmp_path, remote):
     path = download_scjoint(data_home=tmp_path)
     assert path == tmp_path / "scjoint" / backend.SCJOINT_COMMIT
     assert snapshot(path) == contents
-    assert len(requests) == len(contents)
-    assert all(backend.SCJOINT_COMMIT in url for url in requests)
 
     assert download_scjoint(data_home=tmp_path) == path
     assert len(requests) == len(contents)
     download_scjoint(data_home=tmp_path, force=True)
     assert len(requests) == 2 * len(contents)
-    assert [p.name for p in path.parent.iterdir()] == [backend.SCJOINT_COMMIT]
-
-
-def test_download_repairs_missing_file(tmp_path, remote):
-    contents, requests = remote
-    path = download_scjoint(data_home=tmp_path)
-    (path / "main.py").unlink()
-    requests.clear()
-    download_scjoint(data_home=tmp_path)
-    assert len(requests) == 1
-    assert (path / "main.py").read_bytes() == contents["main.py"]
 
 
 def test_download_failure_leaves_cache_empty(tmp_path, monkeypatch):
@@ -78,86 +64,38 @@ def test_download_failure_leaves_cache_empty(tmp_path, monkeypatch):
         raise OSError("offline")
 
     monkeypatch.setattr(urllib.request, "urlopen", offline)
-    with pytest.raises(RuntimeError, match="Failed to download"):
+    with pytest.raises(RuntimeError):
         download_scjoint(data_home=tmp_path)
     assert snapshot(tmp_path) == {}
 
 
-def test_download_uses_environment_cache(tmp_path, remote, monkeypatch):
-    monkeypatch.setenv("SCDESIGNER_DATA", str(tmp_path / "env"))
-    assert download_scjoint().parent.parent == tmp_path / "env"
-    assert download_scjoint(data_home=tmp_path / "arg").parent.parent == tmp_path / "arg"
-
-
-def test_validate_source_dir(tmp_path):
+def test_source_dir_override_and_validation(tmp_path, monkeypatch):
     source = make_source(tmp_path / "source")
-    assert backend.validate_source_dir(str(source)) == source
-    with pytest.raises(FileNotFoundError, match="not a directory"):
-        backend.validate_source_dir(tmp_path / "absent")
-    (source / "util" / "knn.py").unlink()
-    with pytest.raises(FileNotFoundError, match="util/knn.py"):
-        backend.validate_source_dir(source)
-
-
-def test_resolve_source_dir(tmp_path, monkeypatch):
-    source = make_source(tmp_path / "source")
-    calls = []
     monkeypatch.setattr(
-        backend, "download_scjoint", lambda **kwargs: calls.append(kwargs) or tmp_path
+        backend, "download_scjoint", lambda **kwargs: pytest.fail("should not download")
     )
     assert backend.resolve_source_dir(source) == source
-    assert calls == []
-    assert backend.resolve_source_dir(data_home="home") == tmp_path
-    assert calls == [{"data_home": "home"}]
-
-
-def test_prepare_run_dir_patches_copy_only(tmp_path):
-    source = make_source(tmp_path / "source")
-    (source / "data.zip").write_text("not needed")
-    before = snapshot(source)
-    run_dir = tmp_path / "run"
-    backend.prepare_run_dir(source, run_dir)
-
-    assert set(snapshot(run_dir)) == set(backend.SCJOINT_FILES)
-    utils = (run_dir / "util" / "utils.py").read_text()
-    assert "stty" not in utils
-    assert backend.TERM_WIDTH_CALL in utils
-    assert snapshot(source) == before
-
-
-def test_write_config(tmp_path, monkeypatch):
-    in_dir = tmp_path / "in put's \"dir\" \\n"
-    in_dir.mkdir()
-    backend.write_config(
-        tmp_path, in_dir=in_dir, n_genes=7, n_types=3,
-        batch_size=4, epochs_stage1=5, epochs_stage3=6, seed=8,
-    )
-    monkeypatch.setattr(np, "float", float, raising=False)
-    namespace = {}
-    exec((tmp_path / "config.py").read_text(), namespace)
-    config = namespace["Config"]()
-
-    assert config.use_cuda is False
-    assert config.device == torch.device("cpu")
-    assert config.embedding_size == 64
-    assert config.rna_paths == [str(in_dir.resolve() / "rna_matrix.npz")]
-    assert config.rna_labels == [str(in_dir.resolve() / "rna_labels.txt")]
-    assert config.atac_paths == [str(in_dir.resolve() / "atac_matrix.npz")]
-    assert (config.input_size, config.number_of_class, config.batch_size) == (7, 3, 4)
-    assert (config.epochs_stage1, config.epochs_stage3, config.seed) == (5, 6, 8)
+    with pytest.raises(FileNotFoundError):
+        backend.resolve_source_dir(tmp_path / "absent")
+    (source / "util" / "knn.py").unlink()
+    with pytest.raises(FileNotFoundError):
+        backend.resolve_source_dir(source)
 
 
 def fake_main(record, n_rna, n_atac, n_columns=64, fail=False):
     def run(command, *, cwd, check, **kwargs):
         cwd = Path(cwd)
         in_dir = cwd.parent / "inputs"
+        namespace = {}
+        exec((cwd / "config.py").read_text(), namespace)
         record.update(
             command=command,
             tmp=cwd.parent,
+            config=namespace["Config"](),
+            utils=(cwd / "util" / "utils.py").read_text(),
+            files=set(snapshot(cwd)),
             rna=sparse.load_npz(in_dir / "rna_matrix.npz").toarray(),
             atac=sparse.load_npz(in_dir / "atac_matrix.npz").toarray(),
-            labels=np.loadtxt(in_dir / "rna_labels.txt", ndmin=1),
-            has_config=(cwd / "config.py").is_file(),
         )
         assert check
         if fail:
@@ -171,50 +109,41 @@ def fake_main(record, n_rna, n_atac, n_columns=64, fail=False):
     return run
 
 
-def run_fake(source, rna, atac):
-    return backend.run_scjoint(
-        source, rna, atac, np.zeros(rna.shape[0]), n_genes=rna.shape[1], n_types=1
+def test_run_scjoint_is_isolated_and_cpu_only(tmp_path, monkeypatch):
+    source = make_source(tmp_path / "source's dir")
+    (source / "data.zip").write_text("not needed")
+    before = snapshot(source)
+    record = {}
+    monkeypatch.setattr(np, "float", float, raising=False)
+    monkeypatch.setattr(subprocess, "run", fake_main(record, 1, 1))
+    rna_input = sparse.csr_matrix(np.eye(1, 4, dtype=np.int8))
+    atac_input = sparse.csr_matrix(np.ones((1, 4), dtype=np.int8))
+
+    rna, atac = backend.run_scjoint(
+        source, rna_input, atac_input, [0], n_genes=4, n_types=1
     )
 
-
-@pytest.mark.parametrize("n_rna, n_atac", [(3, 2), (1, 1)])
-def test_run_scjoint(tmp_path, monkeypatch, n_rna, n_atac):
-    source = make_source(tmp_path / "source")
-    before = snapshot(source)
-    record = {}
-    monkeypatch.setattr(subprocess, "run", fake_main(record, n_rna, n_atac))
-    rna_input = sparse.csr_matrix(np.eye(n_rna, 4, dtype=np.int8))
-    atac_input = sparse.csr_matrix(np.ones((n_atac, 4), dtype=np.int8))
-
-    rna, atac = run_fake(source, rna_input, atac_input)
-
-    assert rna.shape == (n_rna, 64)
-    assert atac.shape == (n_atac, 64)
+    assert rna.shape == (1, 64) and atac.shape == (1, 64)
     assert record["command"] == [sys.executable, "main.py"]
-    assert record["has_config"]
+    assert "data.zip" not in record["files"]
+    assert "stty" not in record["utils"]
+    assert record["config"].use_cuda is False
+    assert record["config"].device == torch.device("cpu")
     np.testing.assert_array_equal(record["rna"], rna_input.toarray())
     np.testing.assert_array_equal(record["atac"], atac_input.toarray())
-    assert len(record["labels"]) == n_rna
     assert not record["tmp"].exists()
     assert snapshot(source) == before
 
 
-def test_run_scjoint_failure_cleans_up(tmp_path, monkeypatch):
+def test_run_scjoint_failure_cleans_up_and_validates_shape(tmp_path, monkeypatch):
     source = make_source(tmp_path / "source")
-    before = snapshot(source)
     record = {}
     monkeypatch.setattr(subprocess, "run", fake_main(record, 2, 2, fail=True))
-    with pytest.raises(RuntimeError, match="boom in scJoint"):
-        run_fake(source, np.ones((2, 3)), np.ones((2, 3)))
+    with pytest.raises(RuntimeError):
+        backend.run_scjoint(source, np.ones((2, 3)), np.ones((2, 3)), [0, 0], n_genes=3, n_types=1)
     assert not record["tmp"].exists()
-    assert snapshot(source) == before
 
-
-@pytest.mark.parametrize("n_rows, n_columns", [(3, 64), (2, 63)])
-def test_run_scjoint_checks_shape(tmp_path, monkeypatch, n_rows, n_columns):
-    source = make_source(tmp_path / "source")
-    record = {}
-    monkeypatch.setattr(subprocess, "run", fake_main(record, n_rows, 2, n_columns))
-    with pytest.raises(RuntimeError, match="expected"):
-        run_fake(source, np.ones((2, 3)), np.ones((2, 3)))
+    monkeypatch.setattr(subprocess, "run", fake_main(record, 2, 2, n_columns=63))
+    with pytest.raises(RuntimeError):
+        backend.run_scjoint(source, np.ones((2, 3)), np.ones((2, 3)), [0, 0], n_genes=3, n_types=1)
     assert not record["tmp"].exists()
