@@ -4,26 +4,9 @@ from collections.abc import Mapping
 
 import numpy as np
 import pandas as pd
+from mudata import MuData
 
 from ..base.simulator import Simulator
-
-
-def validate_share_latent_sample(obs, n):
-    """Sampling validation checks
-
-    We verify that the sampling call is formatted correctly and that the MuData
-    package is present.
-    """
-    if (obs is None) == (n is None):
-        raise ValueError("Exactly one of obs or n must be supplied.")
-    try:
-        from mudata import MuData
-    except ImportError as exc:
-        raise ImportError(
-            """mudata must be installed for MuData output.
-            Install scdesigner[multimodal]."""
-        ) from exc
-    return MuData
 
 
 def validate_modalities(modalities):
@@ -370,11 +353,9 @@ class SharedLatentSimulator(Simulator):
         ValueError
             Both or neither of ``obs`` and ``n`` are supplied, ``n`` is invalid,
             or ``n`` is supplied before fitting.
-        ImportError
-            MuData output is requested without the optional mudata dependency.
         """
-        # validation checks
-        MuData = validate_share_latent_sample(obs, n)
+        if (obs is None) == (n is None):
+            raise ValueError("Exactly one of obs or n must be supplied.")
         if n is not None:
             obs = self.sample_conditioning(n, random_state=random_state)
 

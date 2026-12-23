@@ -1,5 +1,6 @@
 """Shared-latent composition, independent of integration backends."""
 
+import mudata
 import numpy as np
 import pandas as pd
 import pytest
@@ -68,11 +69,10 @@ def test_constructor_preserves_components(build):
 
 
 def test_explicit_obs_sampling():
-    mu = pytest.importorskip("mudata")
     models = components()
     obs = conditioning()
     result = simulators.shared_latent(models).sample(obs=obs, batch_size=1)
-    assert isinstance(result, mu.MuData)
+    assert isinstance(result, mudata.MuData)
     assert list(result.mod) == ["rna", "atac"]
     pd.testing.assert_frame_equal(result.obs, obs)
     for name, feature in [("rna", "gene"), ("atac", "peak")]:
@@ -353,7 +353,6 @@ def test_failed_refit_clears_reference():
 
 
 def test_sampling_new_cells_requires_fit():
-    pytest.importorskip("mudata")
     joint = simulators.shared_latent(components())
     with pytest.raises(ValueError, match="fit"):
         joint.sample_conditioning(2)
@@ -400,7 +399,6 @@ def test_sample_conditioning_bootstraps_rows():
 
 
 def test_sample_new_cells_are_paired():
-    pytest.importorskip("mudata")
     models = components()
     joint = fitted_joint(models)
     result = joint.sample(n=4, random_state=3, batch_size=2)
@@ -415,8 +413,6 @@ def test_sample_new_cells_are_paired():
 
 
 def test_in_place_edits_do_not_leak_between_modalities():
-    pytest.importorskip("mudata")
-
     class Mutating(RecordingSimulator):
         def sample(self, obs, **kwargs):
             result = super().sample(obs, **kwargs)
@@ -432,7 +428,6 @@ def test_in_place_edits_do_not_leak_between_modalities():
 
 
 def test_end_to_end_with_scd3_components():
-    mudata = pytest.importorskip("mudata")
     rng = np.random.default_rng(0)
 
     def modality(x, prefix, cell_types):
