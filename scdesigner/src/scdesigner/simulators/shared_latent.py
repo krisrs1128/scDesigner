@@ -204,6 +204,56 @@ class SharedLatentSimulator(Simulator):
     reference_obs_ : pandas.DataFrame or None
         One row per training cell across modalities, with the coordinates,
         reference covariates and ``source_modality``.
+
+    Examples
+    --------
+    .. code-block:: python
+
+        import mudata as mu
+        import numpy as np
+        import pandas as pd
+        from anndata import AnnData
+
+        from scdesigner.integrators import ScJointIntegrator
+        from scdesigner.simulators import (
+            BernoulliCopula,
+            NegBinCopula,
+            SharedLatentSimulator,
+        )
+
+        rng = np.random.default_rng(0)
+        genes = ["g0", "g1", "g2"]
+        rna = AnnData(
+            X=rng.poisson(3, size=(40, 3)).astype(np.float32),
+            obs=pd.DataFrame(
+                {"cell_type": pd.Categorical(["A", "B"] * 20)},
+                index=[f"r{i}" for i in range(40)],
+            ),
+            var=pd.DataFrame(index=genes),
+        )
+        atac = AnnData(
+            X=rng.binomial(1, 0.5, size=(40, 3)).astype(np.float32),
+            obs=pd.DataFrame(
+                {"cell_type": pd.Categorical(["B", "A"] * 20)},
+                index=[f"a{i}" for i in range(40)],
+            ),
+            var=pd.DataFrame(index=genes),
+        )
+        mdata = mu.MuData({"rna": rna, "atac": atac})
+
+        formula = "~ latent_1 + cell_type"
+        joint = SharedLatentSimulator(
+            {
+                "rna": NegBinCopula(mean_formula=formula, device="cpu"),
+                "atac": BernoulliCopula(mean_formula=formula, device="cpu"),
+            },
+            integrator=ScJointIntegrator(),
+        )
+        joint.fit(mdata)
+
+        synthetic = joint.sample(n=20)
+        obs = joint.reference_obs_.sample(n=10)
+        predictions = joint.predict(obs=obs)
     """
 
     def __init__(
