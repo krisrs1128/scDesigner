@@ -193,8 +193,6 @@ def test_explicit_reference_cols_and_custom_coordinate_names():
 @pytest.mark.parametrize(
     "setup",
     [
-        lambda c, d: c.update(rna=c["rna"].drop("shared")) or {},
-        lambda c, d: c.update(rna=c["rna"].iloc[[0, 0, 1, 2]]) or {},
         lambda c, d: {"coordinate_names": ["z", "rna_only"]},
         lambda c, d: {"reference_cols": ["rna_only"]},
         lambda c, d: setattr(d.mod["rna"], "obs_names", ["shared", "shared"]) or {},

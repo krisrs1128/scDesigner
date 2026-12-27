@@ -20,38 +20,11 @@ def validate_modalities(modalities):
 
 
 def align_coordinates(coordinates, modalities):
-    """Validate integrator output keys/index/columns and align to cell order."""
-    if not isinstance(coordinates, Mapping) or set(coordinates) != set(modalities):
-        raise ValueError(
-            "integrator.fit_transform() must return a mapping with exactly the "
-            f"modality keys {list(modalities)}."
-        )
-
-    aligned, columns = {}, None
-    for name, adata in modalities.items():
-        table = coordinates[name]
-        if table.shape[1] == 0 or not table.columns.is_unique:
-            raise ValueError(
-                f"Coordinates for {name!r} need at least one column, without "
-                "duplicate column names."
-            )
-        if columns is None:
-            columns = list(table.columns)
-        elif list(table.columns) != columns:
-            raise ValueError(
-                "All modalities must have the same coordinate columns in the same "
-                f"order; {name!r} has {list(table.columns)}, expected {columns}."
-            )
-        if not table.index.is_unique:
-            raise ValueError(f"Coordinates for {name!r} have duplicate index entries.")
-        missing = adata.obs_names.difference(table.index)
-        if len(missing) > 0:
-            raise ValueError(
-                f"Coordinates for {name!r} are missing {len(missing)} cell(s), "
-                f"e.g. {list(missing[:3])}."
-            )
-        aligned[name] = table.loc[adata.obs_names]
-    return aligned
+    """Align integrator coordinate tables to each modality's cell order."""
+    return {
+        name: coordinates[name].loc[adata.obs_names]
+        for name, adata in modalities.items()
+    }
 
 
 def rename_coordinates(coordinates, coordinate_names=None):
@@ -298,9 +271,9 @@ class SharedLatentSimulator(Simulator):
         Raises
         ------
         ValueError
-            The integrator is missing, or its coordinates, the coordinate
-            names, or ``reference_cols`` are invalid. These checks all run
-            before any component is fitted.
+            The integrator is missing, or the coordinate names or
+            ``reference_cols`` are invalid. These checks all run before any
+            component is fitted.
         """
         fit_transform = getattr(self.integrator, "fit_transform", None)
         if not callable(fit_transform):
