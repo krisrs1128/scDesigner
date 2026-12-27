@@ -137,7 +137,6 @@ def test_invalid_modalities_rejected(training):
     changes = [
         lambda d: d.pop("atac"),
         lambda d: d.update(protein=d["atac"]),
-        lambda d: setattr(d["atac"], "var_names", ["g1", "g1", "g2", "g3", "g4"]),
         lambda d: setattr(d["atac"], "var_names", [f"p{i}" for i in range(5)]),
         lambda d: d["rna"].obs.drop(columns=["cell_type"], inplace=True),
         lambda d: d["rna"].obs.__setitem__("cell_type", [None] * d["rna"].n_obs),

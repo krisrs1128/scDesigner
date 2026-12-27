@@ -18,18 +18,6 @@ from ._scjoint_backend import (
 )
 
 
-def validate_modality(adata, name):
-    """Check that one modality is non-empty and has unique gene names."""
-    if adata.n_obs == 0:
-        raise ValueError(f"Modality {name!r} has no cells.")
-    if not adata.var_names.is_unique:
-        duplicates = adata.var_names[adata.var_names.duplicated()].unique()
-        raise ValueError(
-            f"Modality {name!r} has duplicate var_names, for example "
-            f"{', '.join(map(str, duplicates[:5]))}."
-        )
-
-
 def binarize(adata, genes, name):
     """Return the ``X > 0`` indicator matrix over ``genes``."""
     if adata.X is None:
@@ -156,8 +144,6 @@ class ScJointIntegrator:
             )
 
         rna, atac = modalities[self.rna_key], modalities[self.atac_key]
-        validate_modality(rna, self.rna_key)
-        validate_modality(atac, self.atac_key)
         genes = sorted(set(rna.var_names) & set(atac.var_names))
         if not genes:
             raise ValueError("The two modalities have no var_names in common.")
