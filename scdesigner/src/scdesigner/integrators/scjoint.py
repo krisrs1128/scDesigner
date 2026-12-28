@@ -84,16 +84,8 @@ class ScJointIntegrator:
         random_state: int = 1,
         source_dir: str | os.PathLike | None = None,
     ):
-        if rna_key == atac_key:
-            raise ValueError(f"rna_key and atac_key must differ, both are {rna_key!r}.")
         if n_components is not None and not (1 <= n_components <= N_DIMS):
             raise ValueError(f"n_components must be between 1 and {N_DIMS}, got {n_components!r}.")
-        if batch_size < 2:
-            raise ValueError(f"batch_size must be >= 2, got {batch_size!r}.")
-        if epochs_stage1 < 0 or epochs_stage3 < 0:
-            raise ValueError("epochs_stage1 and epochs_stage3 must be >= 0.")
-        if random_state < 0:
-            raise ValueError(f"random_state must be >= 0, got {random_state!r}.")
 
         self.rna_key = rna_key
         self.atac_key = atac_key

@@ -69,7 +69,7 @@ def validate_coordinate_columns(adata, coordinate_names, modality_name):
         )
 
 
-def select_reference_cols(modalities, coordinate_names, reference_cols=None):
+def select_reference_cols(modalities, reference_cols=None):
     """Observation covariates to carry into the bootstrap reference table.
 
     By default these are the columns shared by all modalities, in the first
@@ -83,24 +83,7 @@ def select_reference_cols(modalities, coordinate_names, reference_cols=None):
             if column != "source_modality"
             and all(column in obs.columns for obs in observations)
         ]
-
-    if isinstance(reference_cols, str):
-        raise ValueError("reference_cols must be a sequence of names, not a string.")
-    columns = list(reference_cols)
-    if len(set(columns)) != len(columns):
-        raise ValueError("reference_cols must not contain duplicates.")
-    reserved = set(columns).intersection([*coordinate_names, "source_modality"])
-    if reserved:
-        raise ValueError(
-            f"reference_cols cannot include the reserved name(s) {sorted(reserved)}."
-        )
-    for name, adata in modalities.items():
-        missing = [column for column in columns if column not in adata.obs.columns]
-        if missing:
-            raise ValueError(
-                f"reference_cols {missing} are missing from modality {name!r}."
-            )
-    return columns
+    return list(reference_cols)
 
 
 def build_reference_obs(modalities, coordinates, columns):
@@ -271,9 +254,8 @@ class SharedLatentSimulator(Simulator):
         Raises
         ------
         ValueError
-            The integrator is missing, or the coordinate names or
-            ``reference_cols`` are invalid. These checks all run before any
-            component is fitted.
+            The integrator is missing, or the coordinate names are invalid.
+            These checks all run before any component is fitted.
         """
         fit_transform = getattr(self.integrator, "fit_transform", None)
         if not callable(fit_transform):
@@ -290,9 +272,7 @@ class SharedLatentSimulator(Simulator):
         coordinate_names = list(next(iter(coordinates.values())).columns)
         for name, adata in modalities.items():
             validate_coordinate_columns(adata, coordinate_names, name)
-        columns = select_reference_cols(
-            modalities, coordinate_names, self.reference_cols
-        )
+        columns = select_reference_cols(modalities, self.reference_cols)
         reference_obs = build_reference_obs(modalities, coordinates, columns)
 
         # discard earlier state, in case a component fails partway through
