@@ -14,7 +14,8 @@ classifiers = [
 ]
 dependencies = [
     "anndata",
-    "formulaic",
+    "formulaic>=1.1",
+    "mudata",
     "numpy",
     "pandas",
     "rich",
@@ -24,9 +25,6 @@ dependencies = [
     "tqdm",
     "scikit-learn",
 ]
-
-[project.optional-dependencies]
-multimodal = ["mudata"]
 
 [project.urls]
 Homepage = "https://github.com/krisrs1128/scDesigner/"

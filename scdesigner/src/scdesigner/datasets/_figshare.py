@@ -11,6 +11,7 @@ scDesign3 paper.
 
 from pathlib import Path
 import anndata
+import mudata
 import os
 import shutil
 import urllib.request
@@ -72,10 +73,8 @@ def fetch_figshare_h5mu(
     data_home: str | os.PathLike | None = None,
     download_if_missing: bool = True,
     **kwargs
-) -> "mudata.MuData | None":
+) -> mudata.MuData | None:
     """Return a backed MuData, downloading from Figshare on a cache miss."""
-    import mudata
-
     return _fetch_and_read(
         reader=lambda path: mudata.read_h5mu(path, **kwargs),
         figshare_file_id=figshare_file_id,
